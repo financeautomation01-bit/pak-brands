@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suits</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#7a1038">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light;--red:#7a1038;--pink:#fbeaf0}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#fff;color:#111;font:16px/1.4 Roboto,system-ui,sans-serif;padding-bottom:96px}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:4px solid #1667d9;outline-offset:2px}
+[hidden]{display:none!important}
+svg{display:block;width:100%;height:100%}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44vw,230px),1fr));gap:14px 8px;padding:8px}
+.card{position:relative;content-visibility:auto;contain-intrinsic-size:auto 330px}
+.photo{display:block;width:100%;aspect-ratio:2/3;background:#eee;border-radius:10px;overflow:hidden}
+.photo img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.price{font-weight:900;font-size:clamp(28px,8.6vw,40px);line-height:1.15;text-align:center;white-space:nowrap;padding-top:4px;letter-spacing:-.5px}
+.price small{font-size:.55em;font-weight:800;margin-right:.25em}
+.heart{width:56px;height:56px;border-radius:50%;background:#fff;padding:12px;box-shadow:0 1px 6px #0006}
+.card .heart{position:absolute;right:5px;top:5px;width:48px;height:48px;padding:10px}
+.heart path{fill:#fff;stroke:#444;stroke-width:2}
+.heart.on path{fill:#e0122f;stroke:#e0122f}
+.gone .photo{opacity:.45}
+#pager{display:flex;justify-content:center;align-items:center;gap:22px;padding:22px 8px}
+#pager button{width:104px;height:76px;border-radius:16px;background:var(--red);color:#fff;padding:14px}
+#pager button:disabled{opacity:.2}
+#num{font-size:40px;font-weight:900;min-width:1.6em;text-align:center}
+#bar{position:fixed;inset:auto 0 0;display:flex;background:#fff;border-top:2px solid #ddd;z-index:2;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#bar button{touch-action:none;flex:1;height:78px;display:flex;justify-content:center;align-items:center;gap:10px;font-size:32px;font-weight:900}
+#bar svg{width:46px;height:46px}
+#bar .on{background:var(--pink);box-shadow:inset 0 5px var(--red)}
+#none{padding:22vh 20vw;color:#ccc}
+#big{position:fixed;inset:0;z-index:5;background:#fff;display:flex;flex-direction:column}
+#pics{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;background:#f3f3f3;scrollbar-width:none}
+#pics img{flex:0 0 100%;width:100%;height:100%;object-fit:contain;scroll-snap-align:center}
+#dots{display:flex;justify-content:center;gap:10px;padding:10px 0 0}
+#dots i{width:14px;height:14px;border-radius:50%;background:#ccc}#dots i.on{background:var(--red)}
+#x{position:absolute;right:10px;top:10px;width:72px;height:72px;border-radius:50%;background:#111;color:#fff;padding:20px;box-shadow:0 0 0 3px #fff}
+#i{position:absolute;left:10px;top:10px;width:60px;height:60px;border-radius:50%;background:#fff;color:#1667d9;font:italic 900 34px/60px Georgia,serif;box-shadow:0 1px 6px #0006}#i.on{background:#1667d9;color:#fff}
+#names{display:block;margin:10px 8px 2px auto;min-height:48px;padding:0 18px;border-radius:24px;background:#1667d9;color:#fff;font-weight:700}
+#foot{display:flex;align-items:center;justify-content:center;gap:24px;padding:4px 12px 14px}
+#foot .price{font-size:clamp(44px,14vw,72px)}
+#foot .heart{width:72px;height:72px;padding:15px;flex:none}
+/* owner view */
+#own{background:var(--red);color:#fff;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#own p{margin:0;flex:1 1 100%;font-size:14px}
+#own select,#own button{min-height:46px;border-radius:8px;background:#fff;color:#111;font-size:16px;font-weight:600;padding:0 12px;flex:1 1 170px;border:0}
+.info{font-size:14px;text-align:center;overflow-wrap:anywhere}.info b{display:block;font-size:15px;color:var(--red)}
+#more{max-height:38vh;overflow:auto;padding:0 16px 16px;border-top:1px solid #ddd}
+#more h2{margin:12px 0 2px;font-size:20px;color:var(--red)}#more p{margin:4px 0 12px;white-space:pre-line}
+#more a{display:block;margin:8px 0 12px;text-align:center;background:var(--red);color:#fff;font-weight:700;font-size:18px;padding:14px;border-radius:10px;text-decoration:none}
+</style>
+</head>
+<body>
+<div id="own" hidden>
+  <p id="stat"></p>
+  <select id="brand" aria-label="Brand"></select>
+  <button id="send">Send liked list</button>
+  <button id="exit">Close my view</button>
+</div>
+<button id="names" hidden>Show brand names</button>
+<main id="grid"></main>
+<div id="none" hidden aria-label="No saved suits yet"><svg viewBox="0 0 32 32"><path d="M16 28C5 20 2 15 2 10a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 5-3 10-14 18z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+<nav id="pager">
+  <button id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg></button>
+  <span id="num"></span>
+  <button id="next" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4l8 8-8 8"/></svg></button>
+</nav>
+<nav id="bar">
+  <button id="all" aria-label="All suits"><svg viewBox="0 0 32 32" fill="#7a1038"><path d="M11 3l-8 5 3 7 3-1-3 15h20l-3-15 3 1 3-7-8-5c-1 3-3 4-5 4s-4-1-5-4z"/></svg></button>
+  <button id="fav" aria-label="Saved suits"><svg viewBox="0 0 32 32"><path fill="#e0122f" d="M16 28C5 20 2 15 2 10a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 5-3 10-14 18z"/></svg><span id="count"></span></button>
+</nav>
+<div id="big" role="dialog" aria-modal="true" aria-label="Big photo" hidden>
+  <div id="pics"></div><div id="dots"></div>
+  <div id="foot"></div>
+  <div id="more" hidden></div>
+  <button id="i" aria-label="Brand and fabric details" aria-expanded="false">i</button>
+  <button id="x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M4 4l16 16M20 4L4 20"/></svg></button>
+</div>
+<script src="data.js"></script>
+<script>
+{
+const PER = 150, $ = id => document.getElementById(id), S = window.SUITS || {brands: {}, items: []};
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+const byId = new Map(S.items.map(i => [i[0], i]));
+let liked = read('liked', []);              // whole records, so a suit stays saved even after it sells out
+let view = 'all', page = read('page', 0), owner = location.hash === '#me', brand = '', favList = [], opened = null;
+
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e };
+const pic = (u, w) => { u = u.replace('~', 'https://cdn.shopify.com/s/files/');
+  return u.includes('/dw/image/') ? `${u}?sw=${w}` : u + (u.includes('?') ? '&' : '?') + 'width=' + w };
+const isLiked = id => liked.some(i => i[0] === id);
+const price = n => { const p = el('div', 'price'); p.append(el('small', '', 'Rs'), n.toLocaleString('en-US')); return p };
+
+function heart(item) {
+  const b = el('button', 'heart'), draw = () => { b.classList.toggle('on', isLiked(item[0])); b.setAttribute('aria-pressed', isLiked(item[0])) };
+  b.setAttribute('aria-label', 'Save'); b.dataset.id = item[0];
+  b.innerHTML = '<svg viewBox="0 0 32 32"><path d="M16 28C5 20 2 15 2 10a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 5-3 10-14 18z"/></svg>';
+  b.onclick = () => {
+    liked = isLiked(item[0]) ? liked.filter(i => i[0] !== item[0]) : [item, ...liked];
+    save('liked', liked); count();
+    document.querySelectorAll('.heart').forEach(h => h.dataset.id === item[0] && h.redraw());
+  };
+  b.redraw = draw; draw(); return b;
+}
+function image(u, w) { const i = el('img'); i.alt = ''; i.referrerPolicy = 'no-referrer'; i.decoding = 'async'; i.src = pic(u, w);
+  i.onerror = () => { i.onerror = null; setTimeout(() => i.src = pic(u, w) + '&r=1', 2500) }; return i }
+
+function card(item) {
+  const c = el('div', 'card'), p = el('button', 'photo'), im = el('img');
+  im.loading = 'lazy'; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.decoding = 'async'; im.src = pic(item[5][0], 450);
+  im.onerror = () => { im.onerror = null; setTimeout(() => im.src = pic(item[5][0], 450) + '&r=1', 2500) };
+  p.append(im); p.setAttribute('aria-label', 'Rs ' + item[2]); p.onclick = () => open(item);
+  c.append(p, heart(item), price(item[2]));
+  if (view === 'fav' && !byId.has(item[0])) c.classList.add('gone');
+  if (owner) { const d = el('div', 'info'); d.append(el('b', '', S.brands[item[1]] || item[1]), item[3] + (byId.has(item[0]) ? '' : ' (sold out)')); c.append(d) }
+  return c;
+}
+const count = () => $('count').textContent = liked.length || '';
+function draw() {
+  let list = view === 'fav' ? favList : S.items;
+  if (owner && brand) list = list.filter(i => i[1] === brand);
+  const pages = Math.max(1, Math.ceil(list.length / PER));
+  const at = view === 'fav' || (owner && brand) ? sub : page, now = Math.min(Math.max(at, 0), pages - 1);
+  $('grid').replaceChildren(...list.slice(now * PER, now * PER + PER).map(card));
+  $('num').textContent = now + 1; $('prev').disabled = !now; $('next').disabled = now >= pages - 1;
+  $('pager').hidden = pages < 2; $('none').hidden = list.length > 0;
+  $('all').classList.toggle('on', view === 'all'); $('fav').classList.toggle('on', view === 'fav');
+  $('own').hidden = !owner; $('names').hidden = owner || view !== 'fav' || !liked.length; $('stat').textContent = `${list.length} suits. Prices updated ${S.updated || 'never'}.`;
+  count();
+}
+let sub = 0;
+function turn(d) {
+  if (view === 'fav' || (owner && brand)) sub += d; else { page = Math.max(0, Math.min(page, Math.ceil(S.items.length / PER) - 1) + d); save('page', page) }
+  draw(); scrollTo(0, 0);
+}
+function go(v) {
+  view = v; sub = 0;
+  // latest price if the shop still has it
+  favList = liked.map(i => byId.get(i[0]) || i); draw(); scrollTo(0, 0);
+}
+$('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
+$('all').onclick = () => go('all');
+
+// enlarged photo
+function open(item) {
+  opened = item; const pics = $('pics');
+  pics.replaceChildren(...item[5].map(u => image(u, 1100)));
+  $('dots').replaceChildren(...(item[5].length > 1 ? item[5].map((_, n) => el('i', n ? '' : 'on')) : []));
+  $('foot').replaceChildren(price(item[2]), heart(item));
+  panel(owner);
+  $('big').hidden = false; pics.scrollLeft = 0; document.body.style.overflow = 'hidden'; $('x').focus({preventScroll: true});
+  history.pushState({big: 1}, '');
+}
+function panel(on) { $('more').hidden = !on; $('i').classList.toggle('on', on); $('i').setAttribute('aria-expanded', on); if (on) { details(); more(); $('more').scrollTop = 0 } }
+$('i').onclick = () => panel($('more').hidden);
+function shut() { if ($('big').hidden) return; $('big').hidden = true; $('pics').replaceChildren(); document.body.style.overflow = ''; opened = null }
+$('x').onclick = () => history.back();                    // phone's own Back button does the same
+addEventListener('popstate', shut);
+addEventListener('keydown', e => e.key === 'Escape' && !$('big').hidden && history.back());
+$('pics').onscroll = e => { const n = Math.round(e.target.scrollLeft / e.target.clientWidth); [...$('dots').children].forEach((d, i) => d.className = i === n ? 'on' : '') };
+
+// owner view: open the site with #me, press 'Show brand names' on the saved page, or hold the bottom heart for 3 seconds
+function more() {
+  const i = opened, a = el('a', '', 'Open on brand website'); a.href = i[4]; a.target = '_blank'; a.rel = 'noopener';
+  $('more').replaceChildren(el('h2', '', S.brands[i[1]] || i[1]), a, el('b', '', i[3]), el('p', '', (window.DETAILS || {})[i[0]] || 'Fabric details are on the brand website.'));
+}
+function details() { if (window.DETAILS || $('dj')) return; const s = el('script'); s.id = 'dj'; s.src = 'details.js'; s.onload = () => opened && !$('more').hidden && more(); document.body.append(s) }
+function setOwner(on) { owner = on; brand = ''; $('brand').value = ''; if (on) details(); draw(); scrollTo(0, 0) }
+$('names').onclick = () => setOwner(true);
+$('exit').onclick = () => { history.replaceState(null, '', location.href.split('#')[0]); setOwner(false) };
+const counts = {}; S.items.forEach(i => counts[i[1]] = (counts[i[1]] || 0) + 1);
+$('brand').append(new Option('All brands', ''), ...Object.entries(S.brands).filter(([k]) => counts[k]).map(([k, n]) => new Option(`${n} (${counts[k]})`, k)));
+$('brand').onchange = e => { brand = e.target.value; sub = 0; draw(); scrollTo(0, 0) };
+$('send').onclick = async () => {
+  if (!liked.length) { $('stat').textContent = 'No liked suits yet.'; return }
+  const text = liked.map((l, n) => { const i = byId.get(l[0]) || l; return `${n + 1}. ${S.brands[i[1]] || i[1]} - Rs ${i[2].toLocaleString('en-US')}${byId.has(i[0]) ? '' : ' (sold out)'}\n${i[3]}\n${i[4]}` }).join('\n\n');
+  try { await navigator.share({text}) } catch (e) { if (e.name !== 'AbortError') location.href = 'https://wa.me/?text=' + encodeURIComponent(text) }
+};
+let hold, held = false; const F = $('fav'), stop = () => clearTimeout(hold);
+F.onpointerdown = () => { held = false; hold = setTimeout(() => { held = true; view = 'fav'; go('fav'); setOwner(true) }, 3000) };
+F.onpointerup = F.onpointercancel = stop; F.oncontextmenu = e => e.preventDefault();
+F.onclick = () => { if (!held) go('fav'); held = false };
+addEventListener('hashchange', () => { if (location.hash === '#me' && !owner) setOwner(true) });
+
+if (owner) details();
+draw();
+}
+</script>
+</body>
+</html>
