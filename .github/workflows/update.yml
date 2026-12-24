@@ -9,7 +9,7 @@ jobs:
   site:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: {name: github-pages, url: '${{ steps.deploy.outputs.page_url }}'}
+    environment: {name: github-pages, url: '${{ steps.deploy.outputs.page_url || steps.retry.outputs.page_url }}'}
     steps:
       - uses: actions/checkout@v4
       - name: Collect suits and prices
@@ -23,4 +23,11 @@ jobs:
       - run: mkdir _site && cp index.html manifest.json icon-*.png data.js details.js _site/
       - uses: actions/upload-pages-artifact@v3
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait before a second try
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+      - id: retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
