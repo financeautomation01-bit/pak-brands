@@ -48,6 +48,8 @@ svg{display:block;width:100%;height:100%}
 #foot{display:flex;align-items:center;justify-content:center;gap:24px;padding:4px 12px 14px}
 #foot .price{font-size:clamp(44px,14vw,72px)}
 #foot .heart{width:72px;height:72px;padding:15px;flex:none}
+#toast{position:fixed;inset:auto 12px 100px;z-index:9;background:#111;color:#fff;border-radius:14px;padding:16px;font-size:20px;font-weight:700;text-align:center}
+.mine .heart{display:none}
 /* owner view */
 #own{background:var(--red);color:#fff;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #own p{margin:0;flex:1 1 100%;font-size:14px}
@@ -77,6 +79,7 @@ svg{display:block;width:100%;height:100%}
   <button id="all" aria-label="All suits"><svg viewBox="0 0 32 32" fill="#7a1038"><path d="M11 3l-8 5 3 7 3-1-3 15h20l-3-15 3 1 3-7-8-5c-1 3-3 4-5 4s-4-1-5-4z"/></svg></button>
   <button id="fav" aria-label="Saved suits"><svg viewBox="0 0 32 32"><path fill="#e0122f" d="M16 28C5 20 2 15 2 10a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 5-3 10-14 18z"/></svg><span id="count"></span></button>
 </nav>
+<div id="toast" role="status" hidden></div>
 <div id="big" role="dialog" aria-modal="true" aria-label="Big photo" hidden>
   <div id="pics"></div><div id="dots"></div>
   <div id="foot"></div>
@@ -91,8 +94,17 @@ const PER = 150, $ = id => document.getElementById(id), S = window.SUITS || {bra
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
 const byId = new Map(S.items.map(i => [i[0], i]));
-let liked = read('liked', []);              // whole records, so a suit stays saved even after it sells out
-let view = 'all', page = read('page', 0), owner = location.hash === '#me', brand = '', favList = [], opened = null;
+
+// Optional sharing of saved suits. Her phone is opened once with #her=host~code, the family member's with #mine=host~code.
+// The code is a secret: it lives only in those links, on those phones and in the database rules, never in this file.
+const pair = location.hash.match(/^#(her|mine)=([a-z0-9.-]+\.(?:firebaseio\.com|firebasedatabase\.app))~([\w-]{24,})$/);
+if (pair) { save('link', {role: pair[1], host: pair[2], code: pair[3]}); history.replaceState(null, '', location.href.split('#')[0]) }
+const link = read('link', null), her = link?.role === 'her', mine = link?.role === 'mine';
+const api = link && `https://${link.host}/hearts/${link.code}.json`;
+document.body.classList.toggle('mine', mine);
+let checked = '', busy = false;
+let liked = read(mine ? 'hers' : 'liked', []);              // whole records, so a suit stays saved even after it sells out
+let view = 'all', page = read('page', 0), owner = mine || location.hash === '#me', brand = '', favList = [], opened = null;
 
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e };
 const pic = (u, w) => { u = u.replace('~', 'https://cdn.shopify.com/s/files/');
@@ -106,7 +118,7 @@ function heart(item) {
   b.innerHTML = '<svg viewBox="0 0 32 32"><path d="M16 28C5 20 2 15 2 10a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 5-3 10-14 18z"/></svg>';
   b.onclick = () => {
     liked = isLiked(item[0]) ? liked.filter(i => i[0] !== item[0]) : [item, ...liked];
-    save('liked', liked); count();
+    save('liked', liked); if (her) { save('dirty', 1); push() } count();
     document.querySelectorAll('.heart').forEach(h => h.dataset.id === item[0] && h.redraw());
   };
   b.redraw = draw; draw(); return b;
@@ -134,7 +146,7 @@ function draw() {
   $('num').textContent = now + 1; $('prev').disabled = !now; $('next').disabled = now >= pages - 1;
   $('pager').hidden = pages < 2; $('none').hidden = list.length > 0;
   $('all').classList.toggle('on', view === 'all'); $('fav').classList.toggle('on', view === 'fav');
-  $('own').hidden = !owner; $('names').hidden = owner || view !== 'fav' || !liked.length; $('stat').textContent = `${list.length} suits. Prices updated ${S.updated || 'never'}.`;
+  $('own').hidden = !owner; $('names').hidden = owner || view !== 'fav' || !liked.length; $('stat').textContent = `${list.length} suits. Prices updated ${S.updated || 'never'}.${checked}`;
   count();
 }
 let sub = 0;
@@ -143,12 +155,45 @@ function turn(d) {
   draw(); scrollTo(0, 0);
 }
 function go(v) {
+  if (mine && v === 'fav') refresh();
   view = v; sub = 0;
   // latest price if the shop still has it
   favList = liked.map(i => byId.get(i[0]) || i); draw(); scrollTo(0, 0);
 }
 $('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
 $('all').onclick = () => go('all');
+
+function toast(t) { $('toast').textContent = t; $('toast').hidden = false; setTimeout(() => $('toast').hidden = true, 6000) }
+async function pull() {                                    // reads the saved list; null when nothing is stored yet
+  const r = await fetch(api, {cache: 'no-store'}); if (!r.ok) throw Error(r.status);
+  const v = await r.json(), l = v ? JSON.parse(v) : [];
+  return l.filter(i => Array.isArray(i) && typeof i[2] === 'number' && /^https:\/\//.test(i[4]) && Array.isArray(i[5]) && i[5].length);
+}
+async function push() {                                    // her phone: send, and keep trying later if offline
+  if (busy) return; busy = true;
+  try { while (read('dirty', 0)) {
+    save('dirty', 0);
+    const r = await fetch(api, {method: 'PUT', body: JSON.stringify(JSON.stringify(liked))}).catch(() => ({}));
+    if (!r.ok) { save('dirty', 1); return false }
+  } return true } finally { busy = false }
+}
+async function refresh() {                                 // other phone: show her latest hearts
+  try {
+    const l = await pull(), changed = JSON.stringify(l) !== JSON.stringify(liked);
+    checked = ` Her hearts checked at ${new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}.`;
+    if (changed) { liked = l; save('hers', l); if (view === 'fav') favList = l.map(i => byId.get(i[0]) || i) }
+    if (changed && $('big').hidden) draw(); else { count(); $('stat').textContent = $('stat').textContent.replace(/ Her hearts.*|$/, checked) }
+    return true;
+  } catch { checked = ' Her hearts could not be checked. Is the internet on?'; $('stat').textContent = $('stat').textContent.replace(/ Her hearts.*|$/, checked); return false }
+}
+async function join() {                                    // first time on her phone: also brings back a list saved earlier
+  try { const old = await pull(); liked = [...liked, ...old.filter(o => !isLiked(o[0]))]; save('liked', liked); save('dirty', 1); draw(); return await push() } catch { save('dirty', 1); return false }
+}
+const sync = () => { if (document.hidden) return; if (her) push(); if (mine) refresh() };
+if (link) {
+  addEventListener('online', sync); document.addEventListener('visibilitychange', sync); setInterval(sync, 60000);
+  if (pair) (her ? join() : refresh()).then(ok => toast(ok ? 'Connected \u2713' : 'Not connected. Check the internet and open the link again.')); else sync();
+}
 
 // enlarged photo
 function open(item) {
@@ -189,7 +234,7 @@ let hold, held = false; const F = $('fav'), stop = () => clearTimeout(hold);
 F.onpointerdown = () => { held = false; hold = setTimeout(() => { held = true; view = 'fav'; go('fav'); setOwner(true) }, 3000) };
 F.onpointerup = F.onpointercancel = stop; F.oncontextmenu = e => e.preventDefault();
 F.onclick = () => { if (!held) go('fav'); held = false };
-addEventListener('hashchange', () => { if (location.hash === '#me' && !owner) setOwner(true) });
+addEventListener('hashchange', () => { if (/^#(her|mine)=/.test(location.hash)) location.reload(); else if (location.hash === '#me' && !owner) setOwner(true) });
 
 if (owner) details();
 draw();
